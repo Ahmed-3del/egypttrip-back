@@ -1,0 +1,366 @@
+from django.db import models
+from django.db.models import Max
+from django.conf import settings
+from django.utils.text import slugify
+from django.utils import timezone
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
+
+
+class ServiceCategory(models.Model):
+    """
+    Service Category model (e.g., Car Rental, Hotel Booking).
+    name field is translatable via django-modeltranslation.
+    """
+    name = models.CharField(max_length=255, help_text="Category name (translatable)")
+    subtitle = models.CharField(max_length=255, help_text="Category subtitle (translatable)", default="", blank=True, null=True)
+    slug = models.SlugField(max_length=255, unique=True, help_text="URL-safe identifier")
+    description = models.TextField(help_text="Category description (translatable)", default="", blank=True, null=True)
+    thumbnail = models.ImageField(
+        upload_to='services/thumbnails/',
+        help_text="Main category image",
+        default="",
+        blank=True,
+        null=True
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Display this category"
+    )
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text="Display order (lower numbers first)"
+    )
+    featured = models.BooleanField(
+        default=False,
+        help_text="Display this category as featured"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    # Type hints for reverse relations
+    if TYPE_CHECKING:
+        service_items: RelatedManager['ServiceItem']
+    
+    class Meta:
+        verbose_name = "Service Category"
+        verbose_name_plural = "Service Categories"
+        ordering = ['name']
+    
+    def __str__(self) -> str:
+        return self.name
+    
+    def save(self, *args, **kwargs) -> None:
+        if not self.slug:
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
+
+
+class ServiceItem(models.Model):
+    """
+    Service Item model - The actual service/product (e.g., BMW X5 2024).
+    title and description fields are translatable via django-modeltranslation.
+    """
+    category = models.ForeignKey(
+        ServiceCategory,
+        on_delete=models.CASCADE,
+        related_name='service_items',
+        help_text="Service category"
+    )
+    title = models.CharField(max_length=255, help_text="Service title (translatable)")
+    subtitle = models.CharField(max_length=255, help_text="Service subtitle (translatable)", default="", blank=True, null=True)
+    slug = models.SlugField(max_length=255, unique=True, help_text="URL-safe identifier")
+    description = models.TextField(help_text="Service description (translatable)", default="", blank=True, null=True)
+    price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        help_text="Service price"
+    )
+    discount_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Discounted price"
+    )
+    per_person = models.BooleanField(
+        default=False,
+        help_text="Is the service per person?"
+    )
+    thumbnail = models.ImageField(
+        upload_to='services/thumbnails/',
+        help_text="Main service image"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    # Type hints for reverse relations
+    if TYPE_CHECKING:
+        likes: RelatedManager['Like']
+        comments: RelatedManager['Comment']
+        gallery_images: RelatedManager['ServiceGallery']
+    
+    class Meta:
+        verbose_name = "Service Item"
+        verbose_name_plural = "Service Items"
+        ordering = ['-created_at']
+    
+    def __str__(self) -> str:
+        return self.title
+    
+    def save(self, *args, **kwargs) -> None:
+        if not self.slug:
+            self.slug = slugify(self.title)
+        super().save(*args, **kwargs)
+    
+    @property
+    def likes_count(self) -> int:
+        """Get the total number of likes for this service."""
+        return self.likes.count()
+    
+    @property
+    def comments_count(self) -> int:
+        """Get the total number of comments for this service."""
+        return self.comments.count()
+
+
+class ServiceGallery(models.Model):
+    """
+    Service Gallery model - Allows multiple images per service item.
+    """
+    service_item = models.ForeignKey(
+        ServiceItem,
+        on_delete=models.CASCADE,
+        related_name='gallery_images',
+        help_text="Related service item"
+    )
+    image = models.ImageField(
+        upload_to='services/gallery/',
+        help_text="Gallery image"
+    )
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text="Display order (lower numbers first)"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        verbose_name = "Service Gallery Image"
+        verbose_name_plural = "Service Gallery Images"
+        ordering = ['order', 'created_at']
+    
+    def __str__(self) -> str:
+        return f"Gallery image for {self.service_item.title}"
+
+
+class Like(models.Model):
+    """
+    Like model - Users can like service items.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='service_likes',
+        help_text="User who liked the service"
+    )
+    service_item = models.ForeignKey(
+        ServiceItem,
+        on_delete=models.CASCADE,
+        related_name='likes',
+        help_text="Liked service item"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        verbose_name = "Like"
+        verbose_name_plural = "Likes"
+        unique_together = ('user', 'service_item')
+        ordering = ['-created_at']
+    
+    def __str__(self) -> str:
+        return f"{self.user.email} likes {self.service_item.title}"
+
+
+class Comment(models.Model):
+    """
+    Comment model - Users can comment on service items.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='service_comments',
+        help_text="User who commented"
+    )
+    service_item = models.ForeignKey(
+        ServiceItem,
+        on_delete=models.CASCADE,
+        related_name='comments',
+        help_text="Service item being commented on"
+    )
+    text = models.TextField(help_text="Comment text")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Comment"
+        verbose_name_plural = "Comments"
+        ordering = ['-created_at']
+    
+    def __str__(self) -> str:
+        return f"Comment by {self.user.email} on {self.service_item.title}"
+
+
+class Testimonial(models.Model):
+    """
+    Testimonial model - Customer reviews and feedback.
+    All text fields are translatable via django-modeltranslation.
+    """
+    name = models.CharField(max_length=100, help_text="Customer name (translatable)")
+    title = models.CharField(max_length=200, help_text="Customer title/position (translatable)")
+    text = models.TextField(help_text="Testimonial text (translatable)")
+    rating = models.PositiveIntegerField(
+        default=5,
+        help_text="Rating out of 5"
+    )
+    image = models.ImageField(
+        upload_to='testimonials/',
+        blank=True,
+        null=True,
+        help_text="Customer photo"
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Display this testimonial on the site"
+    )
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text="Display order (lower numbers first)"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Testimonial"
+        verbose_name_plural = "Testimonials"
+        ordering = ['order', '-created_at']
+    
+    def __str__(self) -> str:
+        return f"{self.name} - {self.rating} stars"
+
+
+class Contact(models.Model):
+    """
+    Contact model - Contact form submissions.
+    """
+    STATUS_CHOICES = [
+        ('new', 'New'),
+        ('in_progress', 'In Progress'),
+        ('resolved', 'Resolved'),
+        ('closed', 'Closed'),
+    ]
+    
+    name = models.CharField(max_length=100, help_text="Contact name")
+    email = models.EmailField(help_text="Contact email")
+    phone = models.CharField(max_length=20, blank=True, help_text="Contact phone")
+    subject = models.CharField(max_length=200, help_text="Message subject")
+    message = models.TextField(help_text="Message content")
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='new',
+        help_text="Contact status"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Contact Submission"
+        verbose_name_plural = "Contact Submissions"
+        ordering = ['-created_at']
+    
+    def __str__(self) -> str:
+        return f"{self.name} - {self.subject}"
+
+
+class Swiper(models.Model):
+    """
+    Swiper model - Homepage slider/carousel items.
+    All text fields are translatable via django-modeltranslation.
+    """
+    title = models.CharField(max_length=200, help_text="Slide title (translatable)")
+    description = models.TextField(help_text="Slide description (translatable)")
+    image = models.ImageField(
+        upload_to='swiper/',
+        help_text="Slide image"
+    )
+    link = models.URLField(
+        blank=True,
+        help_text="Link URL (optional)"
+    )
+    btn_text = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Button text (translatable, optional)"
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Display this slide"
+    )
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text="Display order (lower numbers first)"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Swiper Slide"
+        verbose_name_plural = "Swiper Slides"
+        ordering = ['order', '-created_at']
+    
+    def __str__(self) -> str:
+        return self.title
+
+
+
+class Brands(models.Model):
+    """
+    Brands model - Brands displayed on the homepage.
+    """
+    name = models.CharField(max_length=100, help_text="Brand name",blank=True,null=True)
+    image = models.ImageField(
+        upload_to='brands/',
+        help_text="Brand image"
+    )
+    link = models.URLField(
+        blank=True,
+        null=True,
+        help_text="Link URL (optional)"
+    )
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text="Display order (lower numbers first)"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Brand"
+        verbose_name_plural = "Brands"
+        ordering = ['order', '-created_at']
+    
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.order and self.order != 0:  # If order is not set
+            # Get the maximum order value
+            max_order = Brands.objects.aggregate(Max("order"))["order__max"]
+            # Set the order to one more than the maximum
+            self.order = (max_order or -1) + 1
+        super().save(*args, **kwargs)
+
+        
