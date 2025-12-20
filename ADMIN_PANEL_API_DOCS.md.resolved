@@ -1,0 +1,1615 @@
+# EgyptTrip Admin Panel - Complete API Documentation
+
+> **Purpose**: This document provides comprehensive API documentation for building a modern, feature-rich admin panel for the EgyptTrip backend. All endpoints, data structures, and UI/UX recommendations are included.
+
+---
+
+## Table of Contents
+
+1. [Authentication](#authentication)
+2. [Base URL & Configuration](#base-url--configuration)
+3. [User Management](#user-management)
+4. [Tags](#tags)
+5. [Service Categories](#service-categories)
+6. [Service Items](#service-items)
+7. [Engagement Management](#engagement-management)
+8. [Contact Submissions](#contact-submissions)
+9. [Content Management](#content-management)
+10. [Analytics Dashboard](#analytics-dashboard)
+11. [UI/UX Design Guidelines](#uiux-design-guidelines)
+12. [Recommended Features](#recommended-features)
+
+---
+
+## Authentication
+
+### JWT Token Authentication
+
+All admin endpoints require JWT authentication. Include the access token in the Authorization header.
+
+#### 1. Login (Get Access Token)
+
+```http
+POST /api/token/
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "your_password"
+}
+```
+
+**Response:**
+```json
+{
+  "access": "eyJ0eXAiOiJKV1QiLCJhbGc...",
+  "refresh": "eyJ0eXAiOiJKV1QiLCJhbGc..."
+}
+```
+
+#### 2. Refresh Token
+
+```http
+POST /api/token/refresh/
+Content-Type: application/json
+
+{
+  "refresh": "eyJ0eXAiOiJKV1QiLCJhbGc..."
+}
+```
+
+**Response:**
+```json
+{
+  "access": "eyJ0eXAiOiJKV1QiLCJhbGc..."
+}
+```
+
+### Using the Token
+
+Include in all subsequent requests:
+```http
+Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGc...
+```
+
+> **Token Lifetime**: 7 days for both access and refresh tokens
+
+---
+
+## Base URL & Configuration
+
+- **Base URL**: `http://localhost:8000` (development) or your production URL
+- **API Prefix**: `/api/`
+- **Services Prefix**: `/api/services/`
+- **Content-Type**: `application/json`
+- **Pagination**: 20 items per page (use `?page=2` for pagination)
+- **Multi-language**: Send `Accept-Language: ar` header for Arabic, [en](file:///home/ahmed-ewies/ahmed/work/egypttrip-back/services/models.py#200-227) for English, etc.
+
+**Supported Languages**: 
+- [en](file:///home/ahmed-ewies/ahmed/work/egypttrip-back/services/models.py#200-227) - English (default)
+- [de](file:///home/ahmed-ewies/ahmed/work/egypttrip-back/services/views.py#236-242) - German
+- `it` - Italian
+- [ar](file:///home/ahmed-ewies/ahmed/work/egypttrip-back/services/analytics_serializers.py#12-21) - Arabic
+- [cs](file:///home/ahmed-ewies/ahmed/work/egypttrip-back/services/views.py#431-645) - Czech
+- [nl](file:///home/ahmed-ewies/ahmed/work/egypttrip-back/services/admin.py#6-11) - Dutch
+- [pl](file:///home/ahmed-ewies/ahmed/work/egypttrip-back/venv/lib/python3.12/site-packages/django/conf/app_template/admin.py-tpl) - Polish
+
+---
+
+## User Management
+
+### User Model Structure
+
+```typescript
+interface User {
+  id: number;
+  username: string;
+  email: string;
+  name: string;
+  phone?: string;
+  is_active: boolean;
+  is_staff: boolean;
+  is_superuser: boolean;
+  profile_picture?: string;
+  date_joined: string;
+  last_login?: string;
+}
+```
+
+### Endpoints
+
+#### List All Users (Admin Only)
+
+```http
+GET /api/users/
+Authorization: Bearer {token}
+```
+
+**Response:**
+```json
+{
+  "count": 150,
+  "next": "http://localhost:8000/api/users/?page=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "username": "johndoe",
+      "email": "john@example.com",
+      "name": "John Doe",
+      "phone": "+1234567890",
+      "is_active": true,
+      "is_staff": false,
+      "is_superuser": false,
+      "profile_picture": "https://cdn.example.com/profile_pictures/john.jpg",
+      "date_joined": "2025-11-01T10:30:00Z",
+      "last_login": "2025-12-10T14:22:00Z"
+    }
+  ]
+}
+```
+
+#### Get User Details
+
+```http
+GET /api/users/{id}/
+Authorization: Bearer {token}
+```
+
+#### Create User
+
+```http
+POST /api/users/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "username": "newuser",
+  "email": "newuser@example.com",
+  "name": "New User",
+  "phone": "+1234567890",
+  "password": "securepassword123",
+  "is_active": true,
+  "is_staff": false
+}
+```
+
+#### Update User
+
+```http
+PUT /api/users/{id}/
+PATCH /api/users/{id}/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "name": "Updated Name",
+  "is_active": false
+}
+```
+
+#### Delete User
+
+```http
+DELETE /api/users/{id}/
+Authorization: Bearer {token}
+```
+
+---
+
+## Tags
+
+### Tag Model Structure
+
+```typescript
+interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  // Multi-language fields (for create/update)
+  name_en?: string;
+  name_ar?: string;
+  name_de?: string;
+  // ... other languages
+}
+```
+
+### Endpoints
+
+#### List All Tags
+
+```http
+GET /api/services/tags/
+Authorization: Bearer {token}
+```
+
+**Query Parameters:**
+- `is_active=true` - Filter by active status
+- `search=luxury` - Search by tag name
+
+**Response:**
+```json
+{
+  "count": 15,
+  "results": [
+    {
+      "id": 1,
+      "name": "Luxury",
+      "slug": "luxury",
+      "name_en": "Luxury",
+      "name_ar": "فاخر",
+      "name_de": "Luxus",
+      "is_active": true,
+      "created_at": "2025-10-01T10:00:00Z",
+      "updated_at": "2025-10-01T10:00:00Z"
+    }
+  ]
+}
+```
+
+#### Get Tag Details
+
+```http
+GET /api/services/tags/{slug}/
+Authorization: Bearer {token}
+```
+
+#### Create Tag
+
+```http
+POST /api/services/tags/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "name_en": "Adventure",
+  "name_ar": "مغامرة",
+  "name_de": "Abenteuer",
+  "is_active": true
+}
+```
+
+> **Note**: Slugs are auto-generated from the English name (`name_en`). You can optionally provide custom slugs for each language.
+
+#### Update Tag
+
+```http
+PATCH /api/services/tags/{slug}/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "name_ar": "مغامرة محدثة",
+  "is_active": false
+}
+```
+
+#### Delete Tag
+
+```http
+DELETE /api/services/tags/{slug}/
+Authorization: Bearer {token}
+```
+
+---
+
+## Service Categories
+
+### Category Model Structure
+
+```typescript
+interface ServiceCategory {
+  id: number;
+  name: string;
+  subtitle?: string;
+  slug: string;
+  description?: string;
+  thumbnail?: string;
+  is_active: boolean;
+  order: number;
+  featured: boolean;
+  created_at: string;
+  updated_at: string;
+}
+```
+
+### Endpoints
+
+#### List All Categories
+
+```http
+GET /api/services/categories/
+Authorization: Bearer {token}
+```
+
+**Query Parameters:**
+- `is_active=true` - Filter by active status
+- `featured=true` - Filter by featured status
+- `search=car` - Search by name
+
+**Response:**
+```json
+{
+  "count": 8,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "name": "Car Rental",
+      "subtitle": "Rent a car for your trip",
+      "slug": "car-rental",
+      "description": "Explore Egypt with our premium car rental service",
+      "thumbnail": "https://cdn.example.com/services/thumbnails/car-rental.jpg",
+      "is_active": true,
+      "order": 1,
+      "featured": true,
+      "created_at": "2025-10-01T10:00:00Z",
+      "updated_at": "2025-12-01T15:30:00Z"
+    }
+  ]
+}
+```
+
+#### Get Category Details
+
+```http
+GET /api/services/categories/{slug}/
+Authorization: Bearer {token}
+```
+
+#### Create Category
+
+```http
+POST /api/services/categories/
+Authorization: Bearer {token}
+Content-Type: multipart/form-data
+
+{
+  "name_en": "Hotel Booking",
+  "name_ar": "حجز الفنادق",
+  "name_de": "Hotelbuchung",
+  "subtitle_en": "Find your perfect stay",
+  "subtitle_ar": "اعثر على إقامتك المثالية",
+  "description_en": "Book hotels at the best prices",
+  "description_ar": "احجز الفنادق بأفضل الأسعار",
+  "thumbnail": <file>,
+  "is_active": true,
+  "featured": true,
+  "order": 1
+}
+```
+
+> **Note**: Use language-specific fields (`name_en`, `name_ar`, etc.) for all translatable content. Base fields are read-only.
+
+#### Update Category
+
+```http
+PATCH /api/services/categories/{slug}/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "is_active": false,
+  "order": 10
+}
+```
+
+#### Delete Category
+
+```http
+DELETE /api/services/categories/{slug}/
+Authorization: Bearer {token}
+```
+
+---
+
+## Service Items
+
+### Service Item Model Structure
+
+```typescript
+interface ServiceItem {
+  id: number;
+  category: number;
+  category_name: string;
+  tags: Tag[];
+  title: string;
+  subtitle?: string;
+  slug: string;
+  description?: string;
+  location?: string;  // NEW: Location description (translatable)
+  google_maps_link?: string;  // NEW: Google Maps URL
+  price: string;
+  discount_price?: string;
+  per_person: boolean;
+  thumbnail: string;
+  is_liked: boolean;
+  likes_count: number;
+  comments_count: number;
+  average_rating: number;
+  ratings_count: number;
+  user_rating?: number;
+  created_at: string;
+  updated_at: string;
+  
+  // Detailed view only
+  gallery_images?: GalleryImage[];
+  highlights?: ServiceHighlight[];
+  recent_comments?: Comment[];
+  recent_ratings?: Rating[];
+  related_items?: RelatedService[];
+}
+
+interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+interface ServiceHighlight {
+  id: number;
+  text: string;
+  icon?: string;
+  order: number;
+}
+
+interface GalleryImage {
+  id: number;
+  image: string;
+  order: number;
+}
+```
+
+### Endpoints
+
+#### List All Service Items
+
+```http
+GET /api/services/items/
+Authorization: Bearer {token}
+```
+
+**Query Parameters:**
+- `category__slug=car-rental` - Filter by category
+- `search=bmw` - Search in title/description
+
+**Response:**
+```json
+{
+  "count": 45,
+  "next": "http://localhost:8000/api/services/items/?page=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "category": 1,
+      "category_name": "Car Rental",
+      "tags": [
+        {
+          "id": 1,
+          "name": "Luxury",
+          "slug": "luxury"
+        },
+        {
+          "id": 2,
+          "name": "SUV",
+          "slug": "suv"
+        }
+      ],
+      "title": "BMW X5 2024",
+      "subtitle": "Luxury SUV",
+      "slug": "bmw-x5-2024",
+      "description": "Premium luxury SUV with latest features",
+      "location": "Cairo, Egypt",
+      "google_maps_link": "https://maps.google.com/?q=30.0444,31.2357",
+      "price": "150.00",
+      "discount_price": "120.00",
+      "per_person": false,
+      "thumbnail": "https://cdn.example.com/services/thumbnails/bmw-x5.jpg",
+      "is_liked": false,
+      "likes_count": 45,
+      "comments_count": 23,
+      "average_rating": 4.5,
+      "ratings_count": 30,
+      "user_rating": null,
+      "created_at": "2025-11-15T08:00:00Z",
+      "updated_at": "2025-12-10T12:00:00Z"
+    }
+  ]
+}
+```
+
+#### Get Service Item Details
+
+```http
+GET /api/services/items/{slug}/
+Authorization: Bearer {token}
+```
+
+**Response includes:**
+- All basic fields
+- `tags[]` - Array of tags
+- `gallery_images[]` - Array of gallery images
+- `highlights[]` - Array of service highlights/features
+- `recent_comments[]` - Last 5 comments
+- `recent_ratings[]` - Last 5 ratings
+- `related_items[]` - Related services based on category and tags
+
+**Example:**
+```json
+{
+  "id": 1,
+  "category": 1,
+  "category_name": "Car Rental",
+  "tags": [
+    {"id": 1, "name": "Luxury", "slug": "luxury"},
+    {"id": 2, "name": "SUV", "slug": "suv"}
+  ],
+  "title": "BMW X5 2024",
+  "location": "Cairo, Egypt",
+  "google_maps_link": "https://maps.google.com/?q=30.0444,31.2357",
+  "price": "150.00",
+  "gallery_images": [
+    {"id": 1, "image": "https://cdn.example.com/gallery/bmw-1.jpg", "order": 0},
+    {"id": 2, "image": "https://cdn.example.com/gallery/bmw-2.jpg", "order": 1}
+  ],
+  "highlights": [
+    {"id": 1, "text": "GPS Navigation", "icon": "navigation", "order": 0},
+    {"id": 2, "text": "Full Insurance", "icon": "shield", "order": 1}
+  ],
+  "recent_comments": [...],
+  "recent_ratings": [...],
+  "related_items": [
+    {
+      "id": 2,
+      "title": "Mercedes GLE 2024",
+      "slug": "mercedes-gle-2024",
+      "category_name": "Car Rental",
+      "price": "180.00",
+      "thumbnail": "https://cdn.example.com/services/mercedes.jpg",
+      "average_rating": 4.7
+    }
+  ]
+}
+```
+
+#### Create Service Item
+
+```http
+POST /api/services/items/
+Authorization: Bearer {token}
+Content-Type: multipart/form-data
+
+{
+  "category": 1,
+  "title_en": "BMW X5 2024",
+  "title_ar": "بي ام دبليو اكس 5 2024",
+  "subtitle_en": "Premium SUV",
+  "subtitle_ar": "سيارة دفع رباعي فاخرة",
+  "description_en": "Luxury SUV with all features",
+  "description_ar": "سيارة دفع رباعي فاخرة مع جميع الميزات",
+  "location_en": "Cairo, Egypt",
+  "location_ar": "القاهرة، مصر",
+  "google_maps_link": "https://maps.google.com/?q=30.0444,31.2357",
+  "price": "150.00",
+  "discount_price": "120.00",
+  "per_person": false,
+  "thumbnail": <file>
+}
+```
+
+> **Note**: Use language-specific fields (`title_en`, `title_ar`, etc.) for all translatable content. Base fields (`title`, `description`, etc.) are read-only and automatically populated based on the `Accept-Language` header.
+
+#### Update Service Item
+
+```http
+PATCH /api/services/items/{slug}/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "price": "150.00",
+  "discount_price": "130.00"
+}
+```
+
+#### Delete Service Item
+
+```http
+DELETE /api/services/items/{slug}/
+Authorization: Bearer {token}
+```
+
+### Gallery Images
+
+#### List Gallery Images for a Service
+
+```http
+GET /api/services/gallery/?service_item={service_id}
+Authorization: Bearer {token}
+```
+
+#### Add Gallery Image
+
+```http
+POST /api/services/gallery/
+Authorization: Bearer {token}
+Content-Type: multipart/form-data
+
+{
+  "service_item": 1,
+  "image": <file>,
+  "order": 1
+}
+```
+
+#### Delete Gallery Image
+
+```http
+DELETE /api/services/gallery/{id}/\nAuthorization: Bearer {token}
+```
+
+---
+
+### Service Highlights
+
+Highlights are key features/selling points for service items (e.g., "GPS Navigation", "Full Insurance").
+
+#### Highlight Model Structure
+
+```typescript
+interface ServiceHighlight {
+  id: number;
+  service_item: number;
+  text: string;
+  icon?: string;  // Icon name (e.g., 'wifi', 'parking', 'shield')
+  order: number;
+  created_at: string;
+  // Multi-language fields (for create/update)
+  text_en?: string;
+  text_ar?: string;
+  text_de?: string;
+  // ... other languages
+}
+```
+
+#### Viewing Highlights
+
+Highlights are included in the service item detail response:
+
+```http
+GET /api/services/items/{slug}/
+Authorization: Bearer {token}
+```
+
+The response includes a `highlights` array with all highlights for the service.
+
+#### Managing Highlights
+
+> **Note**: Highlights are typically managed through the Django admin panel or can be included when creating/updating service items. If you need direct API endpoints for highlight CRUD operations, these can be added to the backend.
+
+**Recommended Approach** - Include highlights in service item update:
+
+```http
+PATCH /api/services/items/{slug}/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "highlights": [
+    {
+      "text_en": "GPS Navigation",
+      "text_ar": "ملاحة GPS",
+      "icon": "navigation",
+      "order": 0
+    },
+    {
+      "text_en": "Full Insurance",
+      "text_ar": "تأمين شامل",
+      "icon": "shield",
+      "order": 1
+    }
+  ]
+}
+```
+
+**Common Icon Names**: navigation, wifi, shield, car, star, check, clock, dollar, phone, email, location, camera, heart, bed, restaurant, gym, pool, parking, ac (air conditioning), etc.
+
+---
+
+## Engagement Management
+
+### Likes
+
+#### List All Likes
+
+```http
+GET /api/services/likes/
+Authorization: Bearer {token}
+```
+
+**Response:**
+```json
+{
+  "count": 567,
+  "results": [
+    {
+      "id": 1,
+      "user": 5,
+      "user_email": "john@example.com",
+      "service_item": 10,
+      "service_title": "BMW X5 2024",
+      "created_at": "2025-12-10T14:30:00Z"
+    }
+  ]
+}
+```
+
+#### Delete Like (Unlike)
+
+```http
+DELETE /api/services/likes/{id}/
+Authorization: Bearer {token}
+```
+
+### Comments
+
+#### List Comments
+
+```http
+GET /api/services/comments/
+Authorization: Bearer {token}
+```
+
+**Query Parameters:**
+- `service_item=1` - Filter by service item
+
+**Response:**
+```json
+{
+  "count": 234,
+  "results": [
+    {
+      "id": 1,
+      "user": 5,
+      "user_email": "john@example.com",
+      "user_name": "John Doe",
+      "service_item": 10,
+      "text": "Great service! Highly recommended.",
+      "created_at": "2025-12-10T14:30:00Z",
+      "updated_at": "2025-12-10T14:30:00Z"
+    }
+  ]
+}
+```
+
+#### Delete Comment (Moderation)
+
+```http
+DELETE /api/services/comments/{id}/
+Authorization: Bearer {token}
+```
+
+### Ratings
+
+#### List Ratings
+
+```http
+GET /api/services/ratings/
+Authorization: Bearer {token}
+```
+
+**Query Parameters:**
+- `service_item=1` - Filter by service item
+- `rating=5` - Filter by rating value
+
+**Response:**
+```json
+{
+  "count": 189,
+  "results": [
+    {
+      "id": 1,
+      "user": 5,
+      "user_email": "john@example.com",
+      "user_name": "John Doe",
+      "service_item": 10,
+      "service_title": "BMW X5 2024",
+      "rating": 5,
+      "created_at": "2025-12-10T14:30:00Z",
+      "updated_at": "2025-12-10T14:30:00Z"
+    }
+  ]
+}
+```
+
+#### Delete Rating
+
+```http
+DELETE /api/services/ratings/{id}/
+Authorization: Bearer {token}
+```
+
+---
+
+## Contact Submissions
+
+### Contact Model Structure
+
+```typescript
+interface Contact {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  message: string;
+  status: 'new' | 'in_progress' | 'resolved' | 'closed';
+  created_at: string;
+  updated_at: string;
+}
+```
+
+### Endpoints
+
+#### List Contact Submissions
+
+```http
+GET /api/services/contact/
+Authorization: Bearer {token}
+```
+
+**Query Parameters:**
+- `status=new` - Filter by status
+- `ordering=-created_at` - Order by creation date (descending)
+
+**Response:**
+```json
+{
+  "count": 89,
+  "results": [
+    {
+      "id": 1,
+      "name": "Jane Smith",
+      "email": "jane@example.com",
+      "phone": "+1234567890",
+      "subject": "Booking Inquiry",
+      "message": "I would like to book a car for next week...",
+      "status": "new",
+      "created_at": "2025-12-11T10:30:00Z",
+      "updated_at": "2025-12-11T10:30:00Z"
+    }
+  ]
+}
+```
+
+#### Get Contact Details
+
+```http
+GET /api/services/contact/{id}/
+Authorization: Bearer {token}
+```
+
+#### Update Contact Status
+
+```http
+PATCH /api/services/contact/{id}/
+Authorization: Bearer {token}
+Content-Type: application/json
+
+{
+  "status": "in_progress"
+}
+```
+
+#### Delete Contact
+
+```http
+DELETE /api/services/contact/{id}/
+Authorization: Bearer {token}
+```
+
+---
+
+## Content Management
+
+### Testimonials
+
+#### Testimonial Model Structure
+
+```typescript
+interface Testimonial {
+  id: number;
+  name: string;
+  title: string;
+  text: string;
+  rating: number;
+  image?: string;
+  is_active: boolean;
+  order: number;
+  created_at: string;
+  updated_at: string;
+}
+```
+
+#### Endpoints
+
+```http
+GET /api/services/testimonials/
+POST /api/services/testimonials/
+GET /api/services/testimonials/{id}/
+PATCH /api/services/testimonials/{id}/
+DELETE /api/services/testimonials/{id}/
+```
+
+All require admin authentication.
+
+---
+
+### Swiper Slides (Homepage Carousel)
+
+#### Swiper Model Structure
+
+```typescript
+interface Swiper {
+  id: number;
+  title: string;
+  description: string;
+  image: string;
+  link?: string;
+  btn_text?: string;
+  is_active: boolean;
+  order: number;
+  created_at: string;
+  updated_at: string;
+}
+```
+
+#### Endpoints
+
+```http
+GET /api/services/swiper/
+POST /api/services/swiper/
+GET /api/services/swiper/{id}/
+PATCH /api/services/swiper/{id}/
+DELETE /api/services/swiper/{id}/
+```
+
+All require admin authentication.
+
+---
+
+### Brands/Partners
+
+#### Brand Model Structure
+
+```typescript
+interface Brand {
+  id: number;
+  name?: string;
+  image: string;
+  link?: string;
+  order: number;
+  created_at: string;
+  updated_at: string;
+}
+```
+
+#### Endpoints
+
+```http
+GET /api/services/brands/
+POST /api/services/brands/
+GET /api/services/brands/{id}/
+PATCH /api/services/brands/{id}/
+DELETE /api/services/brands/{id}/
+```
+
+All require admin authentication.
+
+---
+
+## Analytics Dashboard
+
+### Get Complete Analytics
+
+```http
+GET /api/services/admin-analytics/
+Authorization: Bearer {token}
+```
+
+**Response Structure:**
+
+```json
+{
+  "user_analytics": {
+    "total_users": 150,
+    "new_users_last_30_days": 25,
+    "users_with_profile_picture": 80,
+    "active_users": 120
+  },
+  "service_analytics": {
+    "total_service_items": 45,
+    "total_categories": 8,
+    "active_categories": 7,
+    "featured_categories": 3,
+    "categories_breakdown": [
+      {
+        "category_name": "Car Rental",
+        "category_slug": "car-rental",
+        "count": 12
+      },
+      {
+        "category_name": "Hotel Booking",
+        "category_slug": "hotel-booking",
+        "count": 20
+      }
+    ],
+    "most_popular_services": [
+      {
+        "id": 1,
+        "title": "BMW X5 2024",
+        "slug": "bmw-x5-2024",
+        "likes_count": 45,
+        "comments_count": 23,
+        "ratings_count": 30,
+        "average_rating": 4.5
+      }
+    ]
+  },
+  "engagement_analytics": {
+    "total_likes": 567,
+    "total_comments": 234,
+    "total_ratings": 189,
+    "average_rating": 4.3,
+    "services_with_likes": 35,
+    "services_with_comments": 28,
+    "services_with_ratings": 32
+  },
+  "contact_analytics": {
+    "total_contacts": 89,
+    "by_status": {
+      "new": 12,
+      "in_progress": 5,
+      "resolved": 60,
+      "closed": 12
+    },
+    "recent_contacts": [
+      {
+        "id": 89,
+        "name": "John Doe",
+        "email": "john@example.com",
+        "subject": "Booking inquiry",
+        "status": "new",
+        "created_at": "2025-12-11T10:30:00Z"
+      }
+    ],
+    "new_contacts_last_7_days": 8
+  },
+  "content_analytics": {
+    "total_testimonials": 25,
+    "active_testimonials": 20,
+    "total_swiper_slides": 5,
+    "active_swiper_slides": 4,
+    "total_brands": 10,
+    "total_gallery_images": 120
+  },
+  "generated_at": "2025-12-11T16:07:05Z"
+}
+```
+
+---
+
+## UI/UX Design Guidelines
+
+### Design System
+
+#### Color Palette
+- **Primary**: Modern blue/teal (#3B82F6 or #14B8A6)
+- **Success**: Green (#10B981)
+- **Warning**: Amber (#F59E0B)
+- **Danger**: Red (#EF4444)
+- **Background**: Light gray (#F9FAFB) for light mode, Dark (#1F2937) for dark mode
+- **Card Background**: White (#FFFFFF) for light mode, Dark gray (#374151) for dark mode
+
+#### Typography
+- **Font Family**: Inter, Roboto, or system-ui
+- **Headings**: Bold, 24-32px
+- **Body**: Regular, 14-16px
+- **Captions**: 12-14px
+
+#### Layout
+- **Sidebar**: Fixed left sidebar (240-280px wide)
+- **Main Content**: Fluid width with max-width constraint (1280-1440px)
+- **Cards**: Rounded corners (8-12px), subtle shadows
+- **Spacing**: Consistent 8px grid system
+
+---
+
+### Recommended Page Structure
+
+#### 1. Dashboard (Analytics)
+
+**Layout:**
+- Top: Welcome header with admin name
+- Row 1: 4 stat cards (Total Users, Services, Engagement, Contacts)
+- Row 2: Charts (User growth, Service popularity)
+- Row 3: Recent activities (Latest contacts, recent ratings)
+- Row 4: Category breakdown pie/donut chart
+
+**Stat Cards:**
+```
+┌─────────────────────────┐
+│ 👥 Total Users          │
+│ 150  ↑ 25 this month   │
+└─────────────────────────┘
+```
+
+**Features:**
+- Real-time data refresh
+- Interactive charts (Chart.js, Recharts, or ApexCharts)
+- Quick action buttons
+- Date range selector
+
+---
+
+#### 2. User Management
+
+**Layout:**
+- Top: Search bar, filter dropdown, "Add User" button
+- Main: Data table with pagination
+- Actions: View, Edit, Delete icons per row
+- Bulk actions: Select multiple, status toggle
+
+**Table Columns:**
+- Profile Picture (thumbnail)
+- Name
+- Email
+- Phone
+- Status (Active/Inactive badge)
+- Role (Staff/User badge)
+- Joined Date
+- Actions
+
+**Modal/Side Panel for:**
+- Create new user
+- Edit user details
+- View user activity
+
+---
+
+#### 3. Service Categories
+
+**Layout:**
+- Top: "Add Category" button, search, filters
+- Main: Grid or list view toggle
+- Cards showing: Thumbnail, name, service count, status
+
+**Grid View:**
+```
+┌────────────────┐  ┌────────────────┐
+│ [Thumbnail]    │  │ [Thumbnail]    │
+│ Car Rental     │  │ Hotel Booking  │
+│ 12 services    │  │ 20 services    │
+│ ● Active  [⋮]  │  │ ● Active  [⋮]  │
+└────────────────┘  └────────────────┘
+```
+
+**Features:**
+- Drag-and-drop reordering
+- Toggle featured status
+- Quick edit inline
+- Image upload with preview
+
+---
+
+#### 4. Service Items
+
+**Layout:**
+- Top: Filter by category, search, "Add Service" button
+- Main: Table or card view
+- Inline editing for price/discount
+
+**Table Columns:**
+- Thumbnail
+- Title
+- Category
+- Price (with discount)
+- Likes/Comments/Ratings counts
+- Created Date
+- Actions
+
+**Detail View:**
+- Service info form
+- Gallery image manager (upload, reorder, delete)
+- Engagement stats
+- Recent comments/ratings
+
+---
+
+#### 5. Engagement Management
+
+**Tabs:**
+- Likes (list view with filters)
+- Comments (with moderation actions)
+- Ratings (with filtering by stars)
+
+**Comment Moderation:**
+```
+┌──────────────────────────────────────┐
+│ John Doe - BMW X5 2024               │
+│ "Great service! Highly recommended." │
+│ 2 hours ago                 [Delete] │
+└──────────────────────────────────────┘
+```
+
+---
+
+#### 6. Contact Submissions
+
+**Layout:**
+- Kanban board view by status (New, In Progress, Resolved, Closed)
+- Or: Table view with status filter
+
+**Contact Card:**
+```
+┌──────────────────────────────────────┐
+│ Jane Smith                           │
+│ ✉ jane@example.com | ☎ +1234567890  │
+│ Subject: Booking Inquiry             │
+│ "I would like to..."                 │
+│ Status: [New ▾]          [View More] │
+└──────────────────────────────────────┘
+```
+
+**Features:**
+- Status drag-and-drop (if Kanban)
+- Email integration (reply directly)
+- Mark as spam
+- Archive
+
+---
+
+#### 7. Content Management
+
+**Tabs for:**
+- Testimonials
+- Swiper Slides
+- Brands
+
+**Testimonial Manager:**
+- Add/Edit form with rich text editor
+- Image upload
+- Star rating selector
+- Active/Inactive toggle
+- Reorder with drag-and-drop
+
+**Swiper Manager:**
+- Visual preview of slides
+- Reorder slides
+- Active/Inactive toggle
+- Link and button configuration
+
+---
+
+### Recommended UI Components
+
+#### Navigation Sidebar
+
+```
+┌─────────────────────┐
+│ 🎯 EgyptTrip Admin  │
+├─────────────────────┤
+│ 📊 Dashboard        │
+│ 👥 Users            │
+│ 📦 Services         │
+│   ├─ Categories     │
+│   └─ Items          │
+│ 💬 Engagement       │
+│   ├─ Likes          │
+│   ├─ Comments       │
+│   └─ Ratings        │
+│ 📧 Contacts         │
+│ 🎨 Content          │
+│   ├─ Testimonials   │
+│   ├─ Swiper         │
+│   └─ Brands         │
+├─────────────────────┤
+│ ⚙️ Settings         │
+│ 🚪 Logout           │
+└─────────────────────┘
+```
+
+#### Top Bar
+
+```
+┌──────────────────────────────────────────────────────┐
+│ [☰] Dashboard              [🔍] Search  [🔔] [👤]     │
+└──────────────────────────────────────────────────────┘
+```
+
+---
+
+### Animations & Interactions
+
+- **Page Transitions**: Smooth fade-in (200-300ms)
+- **Hover Effects**: Subtle scale (1.02-1.05) or shadow increase
+- **Loading States**: Skeleton screens or spinners
+- **Success/Error**: Toast notifications (top-right)
+- **Confirmations**: Modal dialogs for destructive actions
+
+---
+
+### Responsive Design
+
+- **Desktop**: Full sidebar + main content
+- **Tablet**: Collapsible sidebar, mobile-optimized tables
+- **Mobile**: Bottom navigation or hamburger menu, card-based layouts
+
+---
+
+## Recommended Features
+
+### Essential Features
+
+1. **Dashboard Analytics**
+   - Real-time metrics
+   - Interactive charts
+   - Quick stats overview
+
+2. **CRUD Operations**
+   - Create, Read, Update, Delete for all entities
+   - Bulk actions
+   - Data export (CSV, PDF)
+
+3. **Search & Filter**
+   - Global search
+   - Advanced filters per module
+   - Saved filter presets
+
+4. **Image Management**
+   - Drag-and-drop upload
+   - Image cropping/resizing
+   - Preview before upload
+   - CDN integration
+
+5. **User Permissions**
+   - Role-based access control
+   - Activity logs
+   - Session management
+
+### Advanced Features
+
+1. **Multi-language Management**
+   - Language switcher in admin
+   - Edit content in multiple languages
+   - Preview in different languages
+
+2. **Activity Logs**
+   - Track all admin actions
+   - User activity timeline
+   - System logs
+
+3. **Notifications**
+   - Real-time notifications
+   - Email notifications for new contacts
+   - Push notifications
+
+4. **Data Visualization**
+   - Charts for analytics
+   - Trend analysis
+   - Comparative reports
+
+5. **Content Scheduling**
+   - Schedule testimonials
+   - Schedule swiper slides
+   - Auto-publish/unpublish
+
+---
+
+## Technology Stack Recommendations
+
+### Frontend Framework
+- **React** with TypeScript
+- **Next.js** for SSR/SSG capabilities
+- **Vite + React** for fast development
+
+### UI Libraries
+- **Shadcn/ui** or **Material-UI** or **Ant Design**
+- **TailwindCSS** for styling
+- **Framer Motion** for animations
+
+### Data Fetching
+- **React Query** (TanStack Query) for API calls and caching
+- **Axios** for HTTP client
+
+### State Management
+- **Zustand** or **Redux Toolkit**
+- **React Context** for theme/auth
+
+### Charts
+- **Recharts** or **Chart.js** or **ApexCharts**
+
+### Forms
+- **React Hook Form** with **Zod** validation
+
+### Tables
+- **TanStack Table** (React Table)
+
+---
+
+## Quick Start Integration
+
+### Example: Fetching Analytics
+
+```typescript
+// src/services/api.ts
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: 'http://localhost:8000/api',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Add auth token to requests
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('accessToken');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export const getAnalytics = async () => {
+  const { data } = await api.get('/services/admin-analytics/');
+  return data;
+};
+
+export const getUsers = async (page = 1) => {
+  const { data } = await api.get(`/users/?page=${page}`);
+  return data;
+};
+
+export const getServiceItems = async (category?: string) => {
+  const params = category ? { category__slug: category } : {};
+  const { data } = await api.get('/services/items/', { params });
+  return data;
+};
+```
+
+### Example: Login Flow
+
+```typescript
+// src/hooks/useAuth.ts
+import { useState } from 'react';
+import axios from 'axios';
+
+export const useAuth = () => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const login = async (email: string, password: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await axios.post('http://localhost:8000/api/token/', {
+        email,
+        password,
+      });
+      localStorage.setItem('accessToken', data.access);
+      localStorage.setItem('refreshToken', data.refresh);
+      return data;
+    } catch (err) {
+      setError('Invalid credentials');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+  };
+
+  return { login, logout, loading, error };
+};
+```
+
+---
+
+## Error Handling
+
+### Common HTTP Status Codes
+
+- **200 OK**: Successful request
+- **201 Created**: Resource created successfully
+- **400 Bad Request**: Invalid data
+- **401 Unauthorized**: Missing or invalid token
+- **403 Forbidden**: No permission
+- **404 Not Found**: Resource not found
+- **500 Internal Server Error**: Server error
+
+### Example Error Response
+
+```json
+{
+  "detail": "Authentication credentials were not provided."
+}
+```
+
+or
+
+```json
+{
+  "email": ["This field is required."],
+  "password": ["This field may not be blank."]
+}
+```
+
+---
+
+## File Upload Guidelines
+
+### Supported Formats
+- **Images**: JPEG, PNG, WebP
+- **Max Size**: 10MB per file
+
+### Upload Example
+
+```typescript
+const uploadImage = async (file: File, endpoint: string) => {
+  const formData = new FormData();
+  formData.append('image', file);
+  
+  const { data } = await api.post(endpoint, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  
+  return data;
+};
+```
+
+---
+
+## Testing Endpoints
+
+You can use the built-in Swagger UI to test all endpoints:
+
+```
+http://localhost:8000/api/schema/swagger-ui/
+```
+
+Or ReDoc for documentation:
+
+```
+http://localhost:8000/api/schema/redoc/
+```
+
+---
+
+## Summary
+
+This document covers all the API endpoints needed to build a comprehensive admin panel for EgyptTrip. The backend provides:
+
+✅ JWT authentication  
+✅ User management  
+✅ Service categories & items  
+✅ Engagement tracking (likes, comments, ratings)  
+✅ Contact form submissions  
+✅ Content management (testimonials, carousel, brands)  
+✅ Comprehensive analytics  
+
+Use this documentation to build a modern, beautiful, and functional admin panel with the recommended UI/UX guidelines and technology stack.
+
+---
+
+**Happy Coding! 🚀**

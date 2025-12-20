@@ -1,6 +1,6 @@
 from django.contrib import admin
 from modeltranslation.admin import TranslationAdmin
-from .models import ServiceCategory, ServiceItem, ServiceGallery, Like, Comment, Testimonial, Contact, Swiper, Brands
+from .models import ServiceCategory, ServiceItem, ServiceGallery, Like, Comment, Rating, Testimonial, Contact, Swiper, Brands, Tag, ServiceHighlight
 
 
 class ServiceGalleryInline(admin.TabularInline):
@@ -8,6 +8,32 @@ class ServiceGalleryInline(admin.TabularInline):
     model = ServiceGallery
     extra = 1
     fields = ['image', 'order']
+
+
+class ServiceHighlightInline(admin.TabularInline):
+    """Inline admin for ServiceHighlight features."""
+    model = ServiceHighlight
+    extra = 1
+    fields = ['text', 'icon', 'order']
+
+
+@admin.register(Tag)
+class TagAdmin(TranslationAdmin):
+    """Admin interface for Tag with translation support."""
+    list_display = ['name', 'slug', 'is_active', 'created_at']
+    list_filter = ['is_active', 'created_at']
+    search_fields = ['name', 'slug']
+    prepopulated_fields = {'slug': ('name',)}
+    list_editable = ['is_active']
+    
+    class Media:
+        js = (
+            'http://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js',
+            'modeltranslation/js/tabbed_translation_fields.js',
+        )
+        css = {
+            'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
+        }
 
 
 @admin.register(ServiceCategory)
@@ -33,11 +59,12 @@ class ServiceCategoryAdmin(TranslationAdmin):
 class ServiceItemAdmin(TranslationAdmin):
     """Admin interface for ServiceItem with translation support and gallery inline."""
     list_display = ['title', 'category', 'price', 'discount_price', 'per_person', 'created_at']
-    list_filter = ['category', 'per_person', 'created_at']
+    list_filter = ['category', 'tags', 'per_person', 'created_at']
     search_fields = ['title', 'description', 'slug']
     prepopulated_fields = {'slug': ('title',)}
-    inlines = [ServiceGalleryInline]
+    inlines = [ServiceGalleryInline, ServiceHighlightInline]
     list_editable = ['per_person']
+    filter_horizontal = ['tags']
     
     class Media:
         js = (
@@ -82,6 +109,19 @@ class CommentAdmin(admin.ModelAdmin):
         """Show preview of comment text."""
         return obj.text[:50] + '...' if len(obj.text) > 50 else obj.text
     text_preview.short_description = 'Comment Preview'
+
+
+@admin.register(Rating)
+class RatingAdmin(admin.ModelAdmin):
+    """Admin interface for Rating (read-only)."""
+    list_display = ['user', 'service_item', 'rating', 'created_at']
+    list_filter = ['rating', 'created_at']
+    search_fields = ['user__email', 'service_item__title']
+    readonly_fields = ['user', 'service_item', 'rating', 'created_at', 'updated_at']
+    
+    def has_add_permission(self, request):
+        """Disable add permission - ratings should be created via API."""
+        return False
 
 
 @admin.register(Testimonial)

@@ -10,6 +10,52 @@ if TYPE_CHECKING:
     from django.db.models.manager import RelatedManager
 
 
+class Tag(models.Model):
+    """
+    Tag model - Tags for categorizing service items (e.g., Beach, Adventure, Luxury).
+    name field is translatable via django-modeltranslation.
+    """
+    name = models.CharField(max_length=100, help_text="Tag name (translatable)")
+    slug = models.SlugField(max_length=100, unique=True, help_text="URL-safe identifier")
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Display this tag"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    # Type hints for reverse relations
+    if TYPE_CHECKING:
+        service_items: RelatedManager['ServiceItem']
+    
+    class Meta:
+        verbose_name = "Tag"
+        verbose_name_plural = "Tags"
+        ordering = ['name']
+    
+    def __str__(self) -> str:
+        return self.name
+    
+    def save(self, *args, **kwargs) -> None:
+        # Auto-generate slugs for each language from their corresponding names
+        from django.conf import settings
+        languages = [lang[0] for lang in settings.LANGUAGES]
+        
+        for lang in languages:
+            name_field = f'name_{lang}'
+            slug_field = f'slug_{lang}'
+            
+            # Get the name for this language
+            name_value = getattr(self, name_field, None)
+            slug_value = getattr(self, slug_field, None)
+            
+            # Generate slug if name exists but slug doesn't
+            if name_value and not slug_value:
+                setattr(self, slug_field, slugify(name_value))
+        
+        super().save(*args, **kwargs)
+
+
 class ServiceCategory(models.Model):
     """
     Service Category model (e.g., Car Rental, Hotel Booking).
@@ -54,8 +100,22 @@ class ServiceCategory(models.Model):
         return self.name
     
     def save(self, *args, **kwargs) -> None:
-        if not self.slug:
-            self.slug = slugify(self.name)
+        # Auto-generate slugs for each language from their corresponding names
+        from django.conf import settings
+        languages = [lang[0] for lang in settings.LANGUAGES]
+        
+        for lang in languages:
+            name_field = f'name_{lang}'
+            slug_field = f'slug_{lang}'
+            
+            # Get the name for this language
+            name_value = getattr(self, name_field, None)
+            slug_value = getattr(self, slug_field, None)
+            
+            # Generate slug if name exists but slug doesn't
+            if name_value and not slug_value:
+                setattr(self, slug_field, slugify(name_value))
+        
         super().save(*args, **kwargs)
 
 
@@ -94,6 +154,22 @@ class ServiceItem(models.Model):
         upload_to='services/thumbnails/',
         help_text="Main service image"
     )
+    tags = models.ManyToManyField(
+        Tag,
+        related_name='service_items',
+        blank=True,
+        help_text="Tags for this service item"
+    )
+    google_maps_link = models.URLField(
+        blank=True,
+        null=True,
+        help_text="Google Maps location link (optional)"
+    )
+    location = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Location description (translatable, optional)"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
@@ -101,7 +177,9 @@ class ServiceItem(models.Model):
     if TYPE_CHECKING:
         likes: RelatedManager['Like']
         comments: RelatedManager['Comment']
+        ratings: RelatedManager['Rating']
         gallery_images: RelatedManager['ServiceGallery']
+        highlights: RelatedManager['ServiceHighlight']
     
     class Meta:
         verbose_name = "Service Item"
@@ -112,8 +190,22 @@ class ServiceItem(models.Model):
         return self.title
     
     def save(self, *args, **kwargs) -> None:
-        if not self.slug:
-            self.slug = slugify(self.title)
+        # Auto-generate slugs for each language from their corresponding titles
+        from django.conf import settings
+        languages = [lang[0] for lang in settings.LANGUAGES]
+        
+        for lang in languages:
+            title_field = f'title_{lang}'
+            slug_field = f'slug_{lang}'
+            
+            # Get the title for this language
+            title_value = getattr(self, title_field, None)
+            slug_value = getattr(self, slug_field, None)
+            
+            # Generate slug if title exists but slug doesn't
+            if title_value and not slug_value:
+                setattr(self, slug_field, slugify(title_value))
+        
         super().save(*args, **kwargs)
     
     @property
@@ -125,6 +217,18 @@ class ServiceItem(models.Model):
     def comments_count(self) -> int:
         """Get the total number of comments for this service."""
         return self.comments.count()
+    
+    @property
+    def average_rating(self) -> float:
+        """Get the average rating for this service."""
+        from django.db.models import Avg
+        result = self.ratings.aggregate(Avg('rating'))
+        return round(result['rating__avg'], 2) if result['rating__avg'] else 0.0
+    
+    @property
+    def ratings_count(self) -> int:
+        """Get the total number of ratings for this service."""
+        return self.ratings.count()
 
 
 class ServiceGallery(models.Model):
@@ -154,6 +258,42 @@ class ServiceGallery(models.Model):
     
     def __str__(self) -> str:
         return f"Gallery image for {self.service_item.title}"
+
+
+class ServiceHighlight(models.Model):
+    """
+    Service Highlight model - Key features/highlights for service items.
+    text field is translatable via django-modeltranslation.
+    """
+    service_item = models.ForeignKey(
+        ServiceItem,
+        on_delete=models.CASCADE,
+        related_name='highlights',
+        help_text="Related service item"
+    )
+    text = models.CharField(
+        max_length=255,
+        help_text="Highlight text (translatable)"
+    )
+    icon = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        help_text="Optional icon name (e.g., 'wifi', 'parking', 'pool')"
+    )
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text="Display order (lower numbers first)"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        verbose_name = "Service Highlight"
+        verbose_name_plural = "Service Highlights"
+        ordering = ['order', 'created_at']
+    
+    def __str__(self) -> str:
+        return f"{self.text} - {self.service_item.title}"
 
 
 class Like(models.Model):
@@ -211,6 +351,49 @@ class Comment(models.Model):
     
     def __str__(self) -> str:
         return f"Comment by {self.user.email} on {self.service_item.title}"
+
+
+class Rating(models.Model):
+    """
+    Rating model - Users can rate service items from 1 to 5 stars.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='service_ratings',
+        help_text="User who rated the service"
+    )
+    service_item = models.ForeignKey(
+        ServiceItem,
+        on_delete=models.CASCADE,
+        related_name='ratings',
+        help_text="Service item being rated"
+    )
+    rating = models.PositiveIntegerField(
+        help_text="Rating value (1-5 stars)"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        verbose_name = "Rating"
+        verbose_name_plural = "Ratings"
+        unique_together = ('user', 'service_item')
+        ordering = ['-created_at']
+    
+    def __str__(self) -> str:
+        return f"{self.user.email} rated {self.service_item.title}: {self.rating} stars"
+    
+    def clean(self) -> None:
+        """Validate that rating is between 1 and 5."""
+        from django.core.exceptions import ValidationError
+        if self.rating < 1 or self.rating > 5:
+            raise ValidationError("Rating must be between 1 and 5 stars.")
+    
+    def save(self, *args, **kwargs) -> None:
+        """Override save to call clean() for validation."""
+        self.clean()
+        super().save(*args, **kwargs)
 
 
 class Testimonial(models.Model):
@@ -294,7 +477,9 @@ class Swiper(models.Model):
     description = models.TextField(help_text="Slide description (translatable)")
     image = models.ImageField(
         upload_to='swiper/',
-        help_text="Slide image"
+        help_text="Slide image",
+        blank=True,
+        null=True
     )
     link = models.URLField(
         blank=True,
@@ -356,11 +541,18 @@ class Brands(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
-        if not self.order and self.order != 0:  # If order is not set
-            # Get the maximum order value
-            max_order = Brands.objects.aggregate(Max("order"))["order__max"]
+        # Set order only for new instances (when pk is None)
+        if self.pk is None and not self.order and self.order != 0:
+            # Get the maximum order value using values() to avoid QuerySet issues
+            max_order = Brands.objects.all().aggregate(Max("order"))["order__max"]
             # Set the order to one more than the maximum
             self.order = (max_order or -1) + 1
+        
+        # Force insert for new instances, update for existing ones
+        # This helps avoid issues with django-modeltranslation's QuerySet
+        if self.pk is None:
+            kwargs['force_insert'] = True
+        
         super().save(*args, **kwargs)
 
         
