@@ -60,6 +60,7 @@ class ServiceCategorySerializer(serializers.ModelSerializer):
     Serializer for ServiceCategory.
     - For GET requests: Returns translated fields based on Accept-Language header
     - For POST/PUT/PATCH: Accepts language-specific fields (name_en, subtitle_en, etc.)
+    - Requires name_en for new categories to ensure slug generation
     """
     # Make base fields read-only
     name = serializers.CharField(read_only=True, required=False)
@@ -121,6 +122,16 @@ class ServiceCategorySerializer(serializers.ModelSerializer):
             'slug_nl': {'required': False, 'allow_blank': True},
             'slug_pl': {'required': False, 'allow_blank': True},
         }
+    
+    def validate(self, data):
+        """Ensure English name is provided for new categories."""
+        # Only validate for new instances (create) or if name_en is being explicitly set to empty
+        if not self.instance:  # Creating new category
+            if not data.get('name_en'):
+                raise serializers.ValidationError({
+                    'name_en': 'English name is required for new categories.'
+                })
+        return data
 
 
 class ServiceGallerySerializer(serializers.ModelSerializer):
@@ -170,7 +181,14 @@ class ServiceItemListSerializer(serializers.ModelSerializer):
     - For POST/PUT/PATCH: Accepts language-specific fields
     """
     category_name = serializers.CharField(source='category.name', read_only=True)
-    tags = TagSerializer(many=True, read_only=True)
+    tags = TagSerializer(many=True, read_only=True)  # For GET - returns full tag objects
+    tag_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Tag.objects.all(),
+        write_only=True,
+        required=False,
+        source='tags'
+    )  # For POST/PATCH - accepts list of tag IDs
     is_liked = serializers.SerializerMethodField()
     likes_count = serializers.IntegerField(read_only=True)
     comments_count = serializers.IntegerField(read_only=True)
@@ -208,7 +226,7 @@ class ServiceItemListSerializer(serializers.ModelSerializer):
     description_it = serializers.CharField(required=False, allow_blank=True)
     description_ar = serializers.CharField(required=False, allow_blank=True)
     description_cs = serializers.CharField(required=False, allow_blank=True)
-    description_nl = serializers.CharField(required=False, allow_blank=True)
+    description_nl = serializers.CharField(required=False,allow_blank=True)
     description_pl = serializers.CharField(required=False, allow_blank=True)
     
     slug_en = serializers.CharField(required=False, allow_blank=True)
@@ -238,6 +256,7 @@ class ServiceItemListSerializer(serializers.ModelSerializer):
             'category',
             'category_name',
             'tags',
+            'tag_ids',  # Write-only field for updating tags
             'title', 'subtitle', 'slug', 'description',
             'title_en', 'title_de', 'title_it', 'title_ar', 'title_cs', 'title_nl', 'title_pl',
             'subtitle_en', 'subtitle_de', 'subtitle_it', 'subtitle_ar', 'subtitle_cs', 'subtitle_nl', 'subtitle_pl',

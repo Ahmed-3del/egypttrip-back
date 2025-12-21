@@ -12,6 +12,7 @@ from .views import (
     BrandsViewSet,
     AdminAnalyticsViewSet,
     TagViewSet,
+    ServiceHighlightViewSet,
 )
 
 # Create router and register viewsets
@@ -19,6 +20,7 @@ router = DefaultRouter()
 router.register(r'tags', TagViewSet, basename='tag')
 router.register(r'categories', ServiceCategoryViewSet, basename='servicecategory')
 router.register(r'items', ServiceItemViewSet, basename='serviceitem')
+router.register(r'highlights', ServiceHighlightViewSet, basename='servicehighlight')
 router.register(r'likes', LikeViewSet, basename='like')
 router.register(r'comments', CommentViewSet, basename='comment')
 router.register(r'ratings', RatingViewSet, basename='rating')

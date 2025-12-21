@@ -53,6 +53,11 @@ class Tag(models.Model):
             if name_value and not slug_value:
                 setattr(self, slug_field, slugify(name_value))
         
+        # Set the base slug field from slug_en (English as default)
+        # This ensures the base 'slug' field is always populated for lookups
+        if hasattr(self, 'slug_en') and self.slug_en:
+            self.slug = self.slug_en
+        
         super().save(*args, **kwargs)
 
 
@@ -115,6 +120,11 @@ class ServiceCategory(models.Model):
             # Generate slug if name exists but slug doesn't
             if name_value and not slug_value:
                 setattr(self, slug_field, slugify(name_value))
+        
+        # Set the base slug field from slug_en (English as default)
+        # This ensures the base 'slug' field is always populated for lookups
+        if hasattr(self, 'slug_en') and self.slug_en:
+            self.slug = self.slug_en
         
         super().save(*args, **kwargs)
 
@@ -206,29 +216,16 @@ class ServiceItem(models.Model):
             if title_value and not slug_value:
                 setattr(self, slug_field, slugify(title_value))
         
+        # Set the base slug field from slug_en (English as default)
+        # This ensures the base 'slug' field is always populated for lookups
+        if hasattr(self, 'slug_en') and self.slug_en:
+            self.slug = self.slug_en
+        
         super().save(*args, **kwargs)
     
-    @property
-    def likes_count(self) -> int:
-        """Get the total number of likes for this service."""
-        return self.likes.count()
-    
-    @property
-    def comments_count(self) -> int:
-        """Get the total number of comments for this service."""
-        return self.comments.count()
-    
-    @property
-    def average_rating(self) -> float:
-        """Get the average rating for this service."""
-        from django.db.models import Avg
-        result = self.ratings.aggregate(Avg('rating'))
-        return round(result['rating__avg'], 2) if result['rating__avg'] else 0.0
-    
-    @property
-    def ratings_count(self) -> int:
-        """Get the total number of ratings for this service."""
-        return self.ratings.count()
+    # Note: likes_count, comments_count, average_rating (avg_rating), and ratings_count
+    # are provided via annotations in the ServiceItemViewSet for better performance.
+    # They are not defined as properties to avoid conflicts with query annotations.
 
 
 class ServiceGallery(models.Model):

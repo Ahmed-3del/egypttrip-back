@@ -11,7 +11,7 @@ from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiPara
 from drf_spectacular.types import OpenApiTypes
 from django.contrib.auth import get_user_model
 
-from .models import ServiceCategory, ServiceItem, ServiceGallery, Like, Comment, Rating, Testimonial, Contact, Swiper, Brands, Tag
+from .models import ServiceCategory, ServiceItem, ServiceGallery, Like, Comment, Rating, Testimonial, Contact, Swiper, Brands, Tag, ServiceHighlight
 from .serializers import (
     ServiceCategorySerializer,
     ServiceItemListSerializer,
@@ -25,6 +25,7 @@ from .serializers import (
     SwiperSerializer,
     BrandsSerializer,
     TagSerializer,
+    ServiceHighlightSerializer,
 )
 from .filters import ServiceItemFilter
 from .analytics_serializers import AdminAnalyticsSerializer
@@ -703,3 +704,44 @@ class AdminAnalyticsViewSet(viewsets.ViewSet):
         # Serialize and return
         serializer = AdminAnalyticsSerializer(analytics_data)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@extend_schema_view(
+    list=extend_schema(
+        description="List service highlights with optional filtering by service_item",
+        parameters=[
+            OpenApiParameter(
+                name='service_item',
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                description='Filter highlights by service item ID'
+            ),
+        ]
+    ),
+    retrieve=extend_schema(description="Retrieve a specific highlight"),
+    create=extend_schema(description="Create a highlight (Admin only)"),
+    update=extend_schema(description="Update a highlight (Admin only)"),
+    partial_update=extend_schema(description="Partially update a highlight (Admin only)"),
+    destroy=extend_schema(description="Delete a highlight (Admin only)"),
+)
+class ServiceHighlightViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for ServiceHighlight management.
+    - List/Retrieve: AllowAny
+    - Create/Update/Delete: Admin only
+    - Supports filtering by service_item ID
+    """
+    serializer_class = ServiceHighlightSerializer
+    permission_classes = [AllowAny]  # Permissions handled in get_permissions
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ['service_item']
+    
+    def get_queryset(self) -> QuerySet[ServiceHighlight]:
+        """Return all highlights, can be filtered by service_item."""
+        return ServiceHighlight.objects.select_related('service_item').all()
+    
+    def get_permissions(self):
+        """Admin permissions for write operations, AllowAny for reads."""
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            return [IsAdminUser()]
+        return [AllowAny()]
